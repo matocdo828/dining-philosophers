@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dining Philosophers Simulation</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+
+    <div class="left-panel">
+
+        <h1>Dining Philosophers</h1>
+        <p class="subtitle">5 philosophers - 5 forks</p>
+
+        <div class="table-area">
+
+            <div id="p0" class="philosopher p0">P0</div>
+            <div id="p1" class="philosopher p1">P1</div>
+            <div id="p2" class="philosopher p2">P2</div>
+            <div id="p3" class="philosopher p3">P3</div>
+            <div id="p4" class="philosopher p4">P4</div>
+
+            <div id="f0" class="fork f0">F0</div>
+            <div id="f1" class="fork f1">F1</div>
+            <div id="f2" class="fork f2">F2</div>
+            <div id="f3" class="fork f3">F3</div>
+            <div id="f4" class="fork f4">F4</div>
+
+            <div class="table-circle"></div>
+
+        </div>
+
+        <div class="legend">
+            <span><span class="dot thinking"></span>Thinking</span>
+            <span><span class="dot waiting"></span>Waiting</span>
+            <span><span class="dot eating"></span>Eating</span>
+        </div>
+
+    </div>
+
+    <div class="right-panel">
+
+        <div class="stats-grid">
+
+            <div class="card">
+                <h3>Total Meals</h3>
+                <div class="value" id="totalMeals">0</div>
+            </div>
+
+            <div class="card">
+                <h3>Simulation Steps</h3>
+                <div class="value" id="steps">0</div>
+            </div>
+
+            <div class="card">
+                <h3>Eating Now</h3>
+                <div class="value green" id="eatingNow">0</div>
+            </div>
+
+            <div class="card">
+                <h3>Efficiency</h3>
+                <div class="value green" id="efficiency">0%</div>
+            </div>
+
+        </div>
+
+        <div class="log-box" id="log">
+            Press Start to begin simulation...
+        </div>
+
+        <div class="controls">
+
+            <button id="startBtn">▶ Start</button>
+            <button id="resetBtn">↻ Reset</button>
+
+        </div>
+
+        <div class="speed-container">
+            <label>Speed:</label>
+            <input type="range" id="speed" min="1" max="10" value="5">
+            <span id="speedValue">5x</span>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
