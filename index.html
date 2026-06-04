@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dining Philosophers RL Simulation</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <h1>Dining Philosophers with Q-Learning</h1>
+    <section class="controls">
+      <button id="startBtn" type="button">Start</button>
+      <button id="pauseBtn" type="button">Pause</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </section>
+
+    <section class="stats" aria-label="Simulation statistics">
+      <div>Steps: <span id="steps">0</span></div>
+      <div>Total Meals: <span id="meals">0</span></div>
+      <div>Conflicts: <span id="conflicts">0</span></div>
+      <div>Efficiency: <span id="efficiency">0.00</span></div>
+    </section>
+
+    <section class="table-wrap">
+      <div id="table" class="table" aria-label="Dining table simulation"></div>
+    </section>
+
+    <section>
+      <h2>Simulation Log</h2>
+      <ul id="log" class="log" aria-live="polite"></ul>
+    </section>
+  </main>
+  <script src="./script.js"></script>
+</body>
+</html>

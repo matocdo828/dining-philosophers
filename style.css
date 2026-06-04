@@ -1,0 +1,131 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f6f8fa;
+  color: #1f2937;
+}
+
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1, h2 {
+  margin: 0.5rem 0 1rem;
+}
+
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+button {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #f3f4f6;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.stats > div {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 0.5rem;
+}
+
+.table-wrap {
+  display: grid;
+  place-items: center;
+  margin: 1rem 0 1.5rem;
+}
+
+.table {
+  position: relative;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: #e5e7eb;
+  border: 3px solid #9ca3af;
+}
+
+.philosopher,
+.fork {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.philosopher {
+  width: 92px;
+  padding: 0.45rem;
+  border-radius: 10px;
+  border: 2px solid #9ca3af;
+  text-align: center;
+  background: #fff;
+  font-size: 0.82rem;
+}
+
+.philosopher.thinking {
+  border-color: #3b82f6;
+  background: #dbeafe;
+}
+
+.philosopher.waiting {
+  border-color: #f59e0b;
+  background: #fef3c7;
+}
+
+.philosopher.eating {
+  border-color: #16a34a;
+  background: #dcfce7;
+}
+
+.fork {
+  width: 16px;
+  height: 36px;
+  border-radius: 999px;
+  background: #9ca3af;
+}
+
+.fork.in-use {
+  background: #16a34a;
+}
+
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.log li {
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid #f3f4f6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+}
+
+.log li:last-child {
+  border-bottom: 0;
+}
