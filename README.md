@@ -50,7 +50,7 @@ The simulation shows how intelligent decision-making can:
 
 ## ▶️ Run
 
-Open `/tmp/workspace/matocdo828/dining-philosophers/index.html` in a browser.
+Open `index.html` in a browser.
 
 ## 📌 Author Note
 

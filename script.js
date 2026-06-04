@@ -3,6 +3,7 @@ const ACTIONS = ["THINK", "WAIT", "EAT"];
 const ALPHA = 0.2;
 const GAMMA = 0.85;
 const EPSILON = 0.18;
+const EATING_DURATION = 3;
 const LOG_LIMIT = 90;
 
 const tableEl = document.getElementById("table");
@@ -45,6 +46,9 @@ function getQValues(p, key) {
 }
 
 function chooseAction(p, key) {
+  if (p.currentState === "EATING" && p.eatingTicks > 0) {
+    return "EAT";
+  }
   if (Math.random() < EPSILON) {
     return ACTIONS[Math.floor(Math.random() * ACTIONS.length)];
   }
@@ -57,7 +61,7 @@ function updateQ(p, prevKey, action, reward, nextKey) {
   const currentQ = getQValues(p, prevKey)[action];
   const nextQ = Math.max(...Object.values(getQValues(p, nextKey)));
   const updated = currentQ + ALPHA * (reward + GAMMA * nextQ - currentQ);
-  p.qTable[prevKey][action] = Number.isFinite(updated) ? updated : 0;
+  p.qTable[prevKey][action] = updated;
 }
 
 function setForksForPhilosopher(id, acquire) {
@@ -115,7 +119,7 @@ function runAction(p, action) {
   if (leftFree && rightFree) {
     setForksForPhilosopher(p.id, true);
     p.currentState = "EATING";
-    p.eatingTicks = 1;
+    p.eatingTicks = EATING_DURATION;
     p.meals += 1;
     state.totalMeals += 1;
     reward = 4;
@@ -134,7 +138,8 @@ function updateStats() {
   statsEl.steps.textContent = String(state.steps);
   statsEl.meals.textContent = String(state.totalMeals);
   statsEl.conflicts.textContent = String(state.conflicts);
-  const efficiency = state.steps === 0 ? 0 : state.totalMeals / state.steps;
+  const efficiency =
+    state.steps === 0 ? 0 : (state.totalMeals / state.steps) / NUM_PHILOSOPHERS;
   statsEl.efficiency.textContent = efficiency.toFixed(2);
 }
 
@@ -153,6 +158,10 @@ function renderTable() {
     philosopherEl.className = `philosopher ${p.currentState.toLowerCase()}`;
     philosopherEl.style.left = `${x}px`;
     philosopherEl.style.top = `${y}px`;
+    philosopherEl.setAttribute(
+      "aria-label",
+      `Philosopher ${p.id + 1}, currently ${p.currentState.toLowerCase()}, has eaten ${p.meals} meals`
+    );
     philosopherEl.textContent = `P${p.id + 1} ${p.currentState} (${p.meals})`;
     tableEl.appendChild(philosopherEl);
   });
