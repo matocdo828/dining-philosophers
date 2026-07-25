@@ -1,231 +1,241 @@
-const philosophers = [];
-const forks = [];
+const NUM_PHILOSOPHERS = 5;
+const ACTIONS = ["THINK", "WAIT", "EAT"];
+const ALPHA = 0.2;
+const GAMMA = 0.85;
+const EPSILON = 0.18;
+const EATING_DURATION = 3;
+const LOG_LIMIT = 90;
 
-for (let i = 0; i < 5; i++) {
-    forks.push(document.getElementById(`f${i}`));
+const tableEl = document.getElementById("table");
+const logEl = document.getElementById("log");
+const statsEl = {
+  steps: document.getElementById("steps"),
+  meals: document.getElementById("meals"),
+  conflicts: document.getElementById("conflicts"),
+  efficiency: document.getElementById("efficiency")
+};
+
+const state = {
+  running: false,
+  timer: null,
+  steps: 0,
+  totalMeals: 0,
+  conflicts: 0,
+  forks: Array(NUM_PHILOSOPHERS).fill(null).map(() => ({ inUseBy: null })),
+  philosophers: Array(NUM_PHILOSOPHERS).fill(null).map((_, id) => ({
+    id,
+    currentState: "THINKING",
+    meals: 0,
+    eatingTicks: 0,
+    qTable: {}
+  }))
+};
+
+function getStateKey(p) {
+  const leftFree = state.forks[p.id].inUseBy === null ? 1 : 0;
+  const rightForkId = (p.id + 1) % NUM_PHILOSOPHERS;
+  const rightFree = state.forks[rightForkId].inUseBy === null ? 1 : 0;
+  return `${p.currentState}:${leftFree}${rightFree}`;
 }
 
-for (let i = 0; i < 5; i++) {
-    philosophers.push(document.getElementById(`p${i}`));
+function getQValues(p, key) {
+  if (!p.qTable[key]) {
+    p.qTable[key] = Object.fromEntries(ACTIONS.map((a) => [a, 0]));
+  }
+  return p.qTable[key];
 }
 
-/* ================= RL SETUP ================= */
-
-const actions = ["THINK", "WAIT", "EAT"];
-
-// Q-table: 5 philosophers × 3 states × 3 actions
-const Q = [];
-
-for (let i = 0; i < 5; i++) {
-    Q[i] = {
-        THINK: 0,
-        WAIT: 0,
-        EAT: 0
-    };
+function chooseAction(p, key) {
+  if (p.currentState === "EATING" && p.eatingTicks > 0) {
+    return "EAT";
+  }
+  if (Math.random() < EPSILON) {
+    return ACTIONS[Math.floor(Math.random() * ACTIONS.length)];
+  }
+  const qValues = getQValues(p, key);
+  return ACTIONS.reduce((best, action) =>
+    qValues[action] > qValues[best] ? action : best, ACTIONS[0]);
 }
 
-const alpha = 0.1;
-const gamma = 0.9;
-const epsilon = 0.2;
-
-/* ================= SIM STATE ================= */
-
-let running = false;
-let timer = null;
-
-let totalMeals = 0;
-let steps = 0;
-
-const waitTime = [0, 0, 0, 0, 0];
-
-const forkUsed = [false, false, false, false, false];
-const logBox = document.getElementById("log");
-
-function addLog(text) {
-    const time = new Date().toLocaleTimeString();
-    logBox.innerHTML += `\n[${time}] ${text}`;
-    logBox.scrollTop = logBox.scrollHeight;
+function updateQ(p, prevKey, action, reward, nextKey) {
+  const currentQ = getQValues(p, prevKey)[action];
+  const nextQ = Math.max(...Object.values(getQValues(p, nextKey)));
+  const updated = currentQ + ALPHA * (reward + GAMMA * nextQ - currentQ);
+  p.qTable[prevKey][action] = updated;
 }
 
-/* ================= RL FUNCTIONS ================= */
+function setForksForPhilosopher(id, acquire) {
+  const rightForkId = (id + 1) % NUM_PHILOSOPHERS;
+  state.forks[id].inUseBy = acquire ? id : null;
+  state.forks[rightForkId].inUseBy = acquire ? id : null;
+}
 
-function chooseAction(i) {
+function logEvent(message) {
+  const entry = document.createElement("li");
+  entry.textContent = `#${state.steps} ${message}`;
+  logEl.prepend(entry);
+  while (logEl.children.length > LOG_LIMIT) {
+    logEl.removeChild(logEl.lastChild);
+  }
+}
 
-    // exploration
-    if (Math.random() < epsilon) {
-        return actions[Math.floor(Math.random() * actions.length)];
+function runAction(p, action) {
+  let reward = 0;
+  const leftFree = state.forks[p.id].inUseBy === null;
+  const rightForkId = (p.id + 1) % NUM_PHILOSOPHERS;
+  const rightFree = state.forks[rightForkId].inUseBy === null;
+
+  if (action === "THINK") {
+    if (p.currentState === "EATING") {
+      setForksForPhilosopher(p.id, false);
     }
+    p.currentState = "THINKING";
+    p.eatingTicks = 0;
+    reward = 0.2;
+    logEvent(`Philosopher ${p.id + 1} is thinking`);
+    return reward;
+  }
 
-    // exploitation
-    let bestAction = "THINK";
-    let bestValue = -999;
+  if (action === "WAIT") {
+    p.currentState = "WAITING";
+    reward = 0.1;
+    logEvent(`Philosopher ${p.id + 1} is waiting`);
+    return reward;
+  }
 
-    for (let a of actions) {
-        if (Q[i][a] > bestValue) {
-            bestValue = Q[i][a];
-            bestAction = a;
-        }
-    }
-
-    return bestAction;
-}
-
-function getReward(action, eatingCount, index) {
-
-    if (action === "EAT") {
-
-        // nếu ăn được và đang chờ lâu → bonus fairness
-        if (waitTime[index] > 5) {
-            return 15; // ưu tiên người chờ lâu
-        }
-
-        if (eatingCount > 2) return -10;
-
-        return 10;
-    }
-
-    if (action === "WAIT") {
-        return 1 + waitTime[index] * 0.2; // chờ lâu → được ưu tiên nhẹ
-    }
-
-    return 0;
-}
-
-function updateQ(i, action, reward) {
-    Q[i][action] =
-        Q[i][action] +
-        alpha * (reward - Q[i][action]);
-}
-
-/* ================= MAIN LOOP ================= */
-
-function updateSimulation() {
-
-    let eatingCount = 0;
-
-    for (let i = 0; i < 5; i++) {
-    waitTime[i]++;
-}
-    
-    forkUsed.fill(false);
-    forks.forEach(f => f.classList.remove("fork-active"));
-
-    // reset forks
-    forks.forEach(f => f.classList.remove("fork-active"));
-
-    let actionsTaken = [];
-
-    philosophers.forEach((p, index) => {
-
-        p.classList.remove("thinking", "waiting", "eating");
-
-        const action = chooseAction(index);
-        actionsTaken[index] = action;
-
-        if (action === "EAT") {
-
-    const leftFork = index;
-    const rightFork = (index + 1) % 5;
-
-    // kiểm tra fork có rảnh không
-    if (!forkUsed[leftFork] && !forkUsed[rightFork]) {
-
-        forkUsed[leftFork] = true;
-        forkUsed[rightFork] = true;
-
-        forks[leftFork].classList.add("fork-active");
-        forks[rightFork].classList.add("fork-active");
-
-        p.classList.add("eating");
-
-        eatingCount++;
-        totalMeals++;
-
-        addLog(`Philosopher ${index} is EATING`);
-
+  if (p.currentState === "EATING" && p.eatingTicks > 0) {
+    p.eatingTicks -= 1;
+    reward = 1.5;
+    if (p.eatingTicks === 0) {
+      p.currentState = "THINKING";
+      setForksForPhilosopher(p.id, false);
+      logEvent(`Philosopher ${p.id + 1} finished eating`);
     } else {
-        // không lấy được fork → bị ép WAIT
-        p.classList.add("waiting");
-        addLog(`Philosopher ${index} failed to eat (fork busy)`);
+      logEvent(`Philosopher ${p.id + 1} continues eating`);
     }
+    return reward;
+  }
+
+  if (leftFree && rightFree) {
+    setForksForPhilosopher(p.id, true);
+    p.currentState = "EATING";
+    p.eatingTicks = EATING_DURATION;
+    p.meals += 1;
+    state.totalMeals += 1;
+    reward = 4;
+    logEvent(`Philosopher ${p.id + 1} started eating`);
+    return reward;
+  }
+
+  p.currentState = "WAITING";
+  state.conflicts += 1;
+  reward = -2;
+  logEvent(`Philosopher ${p.id + 1} had a fork conflict`);
+  return reward;
 }
 
-        else if (action === "WAIT") {
-            p.classList.add("waiting");
-            addLog(`Philosopher ${index} is WAITING`);
-        }
-
-        else {
-            p.classList.add("thinking");
-            addLog(`Philosopher ${index} is THINKING`);
-        }
-    });
-
-    // RL UPDATE (reward after step)
-    philosophers.forEach((_, i) => {
-        const action = actionsTaken[i];
-        const reward = getReward(action, eatingCount);
-        updateQ(i, action, reward);
-    });
-
-    steps++;
-
-    document.getElementById("totalMeals").textContent = totalMeals;
-    document.getElementById("steps").textContent = steps;
-    document.getElementById("eatingNow").textContent = eatingCount;
-    document.getElementById("efficiency").textContent =
-        Math.round((eatingCount / 5) * 100) + "%";
+function updateStats() {
+  statsEl.steps.textContent = String(state.steps);
+  statsEl.meals.textContent = String(state.totalMeals);
+  statsEl.conflicts.textContent = String(state.conflicts);
+  const efficiency =
+    state.steps === 0 ? 0 : (state.totalMeals / state.steps) / NUM_PHILOSOPHERS;
+  statsEl.efficiency.textContent = efficiency.toFixed(2);
 }
 
-/* ================= CONTROL ================= */
+function renderTable() {
+  tableEl.innerHTML = "";
+  const center = 210;
+  const philosopherRadius = 170;
+  const forkRadius = 120;
 
-function startSimulation() {
-    if (running) return;
-    running = true;
+  state.philosophers.forEach((p, i) => {
+    const angle = (Math.PI * 2 * i) / NUM_PHILOSOPHERS - Math.PI / 2;
+    const x = center + philosopherRadius * Math.cos(angle);
+    const y = center + philosopherRadius * Math.sin(angle);
 
-    const speed = Number(document.getElementById("speed").value);
+    const philosopherEl = document.createElement("div");
+    philosopherEl.className = `philosopher ${p.currentState.toLowerCase()}`;
+    philosopherEl.style.left = `${x}px`;
+    philosopherEl.style.top = `${y}px`;
+    philosopherEl.setAttribute(
+      "aria-label",
+      `Philosopher ${p.id + 1}, currently ${p.currentState.toLowerCase()}, has eaten ${p.meals} meals`
+    );
+    philosopherEl.textContent = `P${p.id + 1} ${p.currentState} (${p.meals})`;
+    tableEl.appendChild(philosopherEl);
+  });
 
-    timer = setInterval(updateSimulation, 1200 - speed * 100);
+  state.forks.forEach((fork, i) => {
+    const angle = (Math.PI * 2 * (i + 0.5)) / NUM_PHILOSOPHERS - Math.PI / 2;
+    const x = center + forkRadius * Math.cos(angle);
+    const y = center + forkRadius * Math.sin(angle);
+    const forkEl = document.createElement("div");
+    forkEl.className = `fork ${fork.inUseBy !== null ? "in-use" : ""}`;
+    forkEl.style.left = `${x}px`;
+    forkEl.style.top = `${y}px`;
+    forkEl.title = fork.inUseBy === null ? "Free fork" : `Used by P${fork.inUseBy + 1}`;
+    tableEl.appendChild(forkEl);
+  });
 }
 
-function resetSimulation() {
+function tick() {
+  state.steps += 1;
+  const ordered = [...state.philosophers];
+  for (let i = ordered.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+  }
 
-    clearInterval(timer);
-    running = false;
+  ordered.forEach((p) => {
+    const prevKey = getStateKey(p);
+    const action = chooseAction(p, prevKey);
+    const reward = runAction(p, action);
+    const nextKey = getStateKey(p);
+    updateQ(p, prevKey, action, reward, nextKey);
+  });
 
-    totalMeals = 0;
-    steps = 0;
-
-    philosophers.forEach(p => {
-        p.classList.remove("thinking", "waiting", "eating");
-        p.classList.add("thinking");
-    });
-
-    document.getElementById("totalMeals").textContent = 0;
-    document.getElementById("steps").textContent = 0;
-    document.getElementById("eatingNow").textContent = 0;
-    document.getElementById("efficiency").textContent = "0%";
-
-    logBox.innerHTML = "Simulation reset.";
-
-    // reset Q-table
-    for (let i = 0; i < 5; i++) {
-        Q[i] = { THINK: 0, WAIT: 0, EAT: 0 };
-    }
+  updateStats();
+  renderTable();
 }
 
-/* ================= EVENTS ================= */
+function start() {
+  if (state.running) return;
+  state.running = true;
+  state.timer = setInterval(tick, 500);
+  logEvent("Simulation started");
+}
 
-document.getElementById("startBtn")
-    .addEventListener("click", startSimulation);
+function pause() {
+  if (!state.running) return;
+  clearInterval(state.timer);
+  state.running = false;
+  logEvent("Simulation paused");
+}
 
-document.getElementById("resetBtn")
-    .addEventListener("click", resetSimulation);
+function reset() {
+  pause();
+  state.steps = 0;
+  state.totalMeals = 0;
+  state.conflicts = 0;
+  state.forks.forEach((fork) => {
+    fork.inUseBy = null;
+  });
+  state.philosophers.forEach((p) => {
+    p.currentState = "THINKING";
+    p.meals = 0;
+    p.eatingTicks = 0;
+    p.qTable = {};
+  });
+  logEl.innerHTML = "";
+  updateStats();
+  renderTable();
+  logEvent("Simulation reset");
+}
 
-document.getElementById("speed")
-    .addEventListener("input", e => {
-        document.getElementById("speedValue").textContent =
-            e.target.value + "x";
-    });
+document.getElementById("startBtn").addEventListener("click", start);
+document.getElementById("pauseBtn").addEventListener("click", pause);
+document.getElementById("resetBtn").addEventListener("click", reset);
 
-resetSimulation();
+updateStats();
+renderTable();
